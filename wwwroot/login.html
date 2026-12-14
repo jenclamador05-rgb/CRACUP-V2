@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body class="pagina-login">
+
+  <header class="login-barra">
+    <span class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M9.2 9.4c0-1.1 1.2-1.7 2.8-1.7s2.8.7 2.8 1.9c0 2.5-5.6 1.3-5.6 4 0 1.2 1.2 1.9 2.8 1.9s2.8-.7 2.8-1.7"/></svg>
+    </span>
+    <strong>CRACUP</strong>
+  </header>
+
+  <main class="login-centro">
+    <div class="login-marca">
+      <h1>Caja Rural <span>CRACUP</span></h1>
+      <p>Caja Rural de Ahorro y Crédito Unión de Productores</p>
+      <div class="puntos" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <form id="form-login" novalidate>
+
+      <!-- 1. Rol: lo que cada persona ve y puede cambiar depende de esto -->
+      <fieldset class="roles">
+        <legend>Entrar como:</legend>
+        <input type="radio" name="rol" id="r-pres" value="Presidente">
+        <label for="r-pres">Presidente</label>
+
+        <input type="radio" name="rol" id="r-vice" value="Vicepresidente">
+        <label for="r-vice">Vicepresidente</label>
+
+        <input type="radio" name="rol" id="r-secr" value="Secretaria">
+        <label for="r-secr">Secretaria</label>
+
+        <input type="radio" name="rol" id="r-teso" value="Tesorera">
+        <label for="r-teso">Tesorera</label>
+
+        <input type="radio" name="rol" id="r-comi" value="Comité">
+        <label for="r-comi">Comité de crédito</label>
+        <p class="requerido" data-para="rol">Requerido</p>
+      </fieldset>
+
+      <!-- 2 y 3. Usuario y contraseña -->
+      <div class="caja-campo">
+        <label for="usuario">Usuario:</label>
+        <input id="usuario" type="text" autocomplete="username">
+        <p class="requerido" data-para="usuario">Requerido</p>
+      </div>
+
+      <div class="caja-campo">
+        <label for="clave">Contraseña:</label>
+        <input id="clave" type="password" autocomplete="current-password">
+        <button type="button" id="ver-clave" aria-label="Mostrar u ocultar contraseña">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <p class="requerido" data-para="clave">Requerido</p>
+      </div>
+
+      <p id="mensaje" class="mensaje" role="alert"></p>
+      <button type="submit" id="btn-ingresar" class="boton-ingresar">INGRESAR</button>
+      <p class="login-pie">¿Olvidó su clave? Pídale al Presidente que la restablezca.</p>
+    </form>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>

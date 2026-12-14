@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>En construcción – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <div class="vacio">
+      <h2 id="nombre">Pantalla</h2>
+      <p>Esta pantalla todavía no está hecha.</p>
+      <a class="boton-secundario" href="/inicio.html" style="display:inline-block;text-decoration:none">Volver al inicio</a>
+    </div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const t = new URLSearchParams(location.search).get('t') || 'Pantalla';
+    document.getElementById('nombre').textContent = t;
+    Layout.iniciar(t).catch(() => {});
+  </script>
+</body>
+</html>

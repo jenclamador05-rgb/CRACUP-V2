@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jornada de venta – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Jornada de venta</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Abra el día de venta, anote los gastos y ciérrelo: a la caja entra la ganancia (ventas menos gastos).</p>
+
+    <section class="caja" id="sin-jornada" hidden>
+      <h2>No hay una jornada abierta</h2>
+      <form id="form-abrir" class="formulario">
+        <div class="campo-f"><label for="fecha">Fecha</label><input id="fecha" type="date" required></div>
+        <div class="campo-f"><label for="desc">Descripción (opcional)</label><input id="desc" maxlength="100" placeholder="Ej. Sábado"></div>
+      </form>
+      <div class="acciones"><button class="boton-primario" id="btn-abrir">Abrir jornada</button></div>
+    </section>
+
+    <div id="con-jornada" hidden>
+      <section class="kpis" id="kpis"></section>
+      <div class="dos-col">
+        <section class="caja">
+          <h2>Gastos de la jornada</h2>
+          <form id="form-gasto" class="formulario">
+            <div class="campo-f"><label for="g-concepto">Concepto</label><input id="g-concepto" maxlength="120" placeholder="Ej. Gas, ingredientes"></div>
+            <div class="campo-f"><label for="g-monto">Monto (L.)</label><input id="g-monto" type="number" min="0.01" step="0.01"></div>
+          </form>
+          <div class="acciones"><button class="boton-secundario" id="btn-gasto">Agregar gasto</button></div>
+          <div id="t-gastos"></div>
+        </section>
+        <section class="caja">
+          <h2>Cerrar la jornada</h2>
+          <p>Al cerrar, entra a la caja <strong>solo la ganancia</strong>. Después ya no se pueden agregar tickets ni gastos.</p>
+          <div class="resumen" id="resumen-cierre"></div>
+          <div class="acciones"><button class="boton-primario" id="btn-cerrar">Cerrar jornada</button>
+            <a class="boton-secundario" href="/recaudacion/ticket.html" style="text-decoration:none">Ir a tickets</a></div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Jornada de venta');
+
+    document.getElementById('fecha').value = UI.hoy();
+    const L = UI.lempiras;
+
+    async function cargar() {
+      const j = await Api.get('recaudacion/jornada-actual');
+      document.getElementById('sin-jornada').hidden = !!j;
+      document.getElementById('con-jornada').hidden = !j;
+      if (!j) return;
+      document.getElementById('kpis').innerHTML = `
+        <div class="kpi"><small>Jornada</small><strong>${UI.fecha(j.Fecha)}</strong><span>${UI.esc(j.Descripcion || 'Abierta')}</span></div>
+        <div class="kpi"><small>Tickets</small><strong>${UI.esc(j.Tickets)}</strong><span>Válidos</span></div>
+        <div class="kpi"><small>Ventas</small><strong>${L(j.Total)}</strong><span>Suma de tickets</span></div>
+        <div class="kpi"><small>Ganancia</small><strong>${L(j.Ganancia)}</strong><span>Ventas menos gastos</span></div>`;
+      document.getElementById('resumen-cierre').innerHTML = `
+        <div><small>Ventas</small><strong>${L(j.Total)}</strong></div>
+        <div><small>Gastos</small><strong>${L(j.Gastos)}</strong></div>
+        <div><small>Entra a caja</small><strong>${L(j.Ganancia)}</strong></div>`;
+      const gastos = await Api.get('recaudacion/gastos');
+      document.getElementById('t-gastos').innerHTML = UI.tabla([
+        { campo: 'Concepto', titulo: 'Concepto' },
+        { campo: 'Monto', titulo: 'Monto', tipo: 'lempiras' },
+        { titulo: '', render: g => `<button class="boton-peligro boton-mini" data-quitar="${UI.esc(g.IdGasto)}">Quitar</button>` }
+      ], gastos, 'Todavía no hay gastos.');
+    }
+
+    document.getElementById('btn-abrir').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      await Api.post('recaudacion/jornadas/abrir', { fecha: document.getElementById('fecha').value, descripcion: document.getElementById('desc').value });
+      await cargar(); UI.aviso('#msg', 'Jornada abierta. Ya puede registrar tickets.', true);
+    }));
+
+    document.getElementById('btn-gasto').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      await Api.post('recaudacion/gastos', { concepto: document.getElementById('g-concepto').value, monto: Number(document.getElementById('g-monto').value) });
+      document.getElementById('form-gasto').reset();
+      await cargar(); UI.aviso('#msg', 'Gasto agregado.', true);
+    }));
+
+    document.getElementById('t-gastos').addEventListener('click', e => {
+      const id = e.target.dataset.quitar; if (!id) return;
+      UI.accion(e.target, '#msg', async () => {
+        await Api.post(`recaudacion/gastos/${id}/eliminar`, {});
+        await cargar();
+      });
+    });
+
+    document.getElementById('btn-cerrar').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      if (!confirm('¿Cerrar la jornada? Esto no se puede deshacer.')) return;
+      const r = await Api.post('recaudacion/jornadas/cerrar', {});
+      await cargar();
+      UI.aviso('#msg', `Jornada cerrada. Ventas ${L(r.ventas)}, gastos ${L(r.gastos)}; a la caja entró ${L(r.ganancia)}.`, true);
+    }));
+
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

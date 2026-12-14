@@ -1,0 +1,96 @@
+/* ============================================================
+   CRACUP V2 – estilos comunes. Cambia un color aquí y cambia en todo el sistema.
+   Paleta "Turtle": #31B189  #7ACE67  #FFC872  #FFE3B3  + blanco y negro.
+   (Texto sobre #31B189 siempre en negro: el blanco no se lee bien sobre ese verde.)
+   ============================================================ */
+:root {
+  --verde:        #31B189;   /* color principal */
+  --verde-claro:  #7ACE67;   /* secundario / hover */
+  --ambar:        #FFC872;   /* avisos y acentos */
+  --crema:        #FFE3B3;   /* bordes y chips */
+  --negro:        #111111;
+  --blanco:       #ffffff;
+
+  --fondo:        #fff8ec;   /* crema muy suave */
+  --tarjeta:      #ffffff;
+  --texto:        #111111;
+  --texto-suave:  #5b5b55;
+  --borde:        #f3e3c2;
+  --entrada:      #ffffff;
+  --oscuro:       #111111;   /* barra superior */
+  --ambar-claro:  #FFE3B3;
+  --error:        #b42318;   /* rojo solo para errores */
+  --radio:        12px;
+  --fuente: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { margin: 0; font-family: var(--fuente); font-size: 14px; color: var(--texto); background: var(--fondo); }
+h1, h2, h3 { margin: 0; }
+
+/* ---------- Botones y campos ---------- */
+.boton-primario, .boton-secundario { font: inherit; font-weight: 700; border-radius: var(--radio); cursor: pointer; padding: 11px 18px; }
+.boton-primario { border: 0; background: var(--verde); color: var(--negro); box-shadow: 0 3px 8px rgba(49,177,137,.35); }
+.boton-primario:hover { background: var(--verde-claro); }
+.boton-primario:disabled { opacity: .6; cursor: wait; }
+.boton-secundario { border: 1px solid var(--borde); background: #fff; color: var(--texto); }
+.boton-secundario:hover { background: var(--crema); }
+
+.campo { margin: 0 0 16px; }
+.etiqueta { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.entrada { display: flex; align-items: center; gap: 10px; background: var(--entrada); border-radius: var(--radio); padding: 0 14px; border: 2px solid var(--crema); }
+.entrada:focus-within { border-color: var(--verde); }
+.entrada > svg { width: 18px; height: 18px; color: var(--texto-suave); flex-shrink: 0; }
+.entrada input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 14px 0; font: inherit; color: var(--texto); outline: none; }
+.entrada button { border: 0; background: none; cursor: pointer; color: var(--texto-suave); padding: 4px; display: grid; place-items: center; }
+.entrada button svg { width: 18px; height: 18px; }
+.mensaje { min-height: 20px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--error); }
+
+.chip { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--crema); color: var(--negro); }
+
+/* ---------- Login (propuesta: barra arriba, marca centrada, campos en caja, rol primero) ---------- */
+.pagina-login { background: var(--blanco); min-height: 100vh; }
+.login-barra { display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: var(--negro); color: #fff; border-bottom: 4px solid var(--verde); font-size: 16px; }
+.login-barra .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--verde); color: var(--negro); display: grid; place-items: center; }
+.login-barra .logo svg { width: 20px; height: 20px; }
+
+.login-centro { max-width: 560px; margin: 0 auto; padding: 36px 20px 48px; }
+.login-marca { text-align: center; margin-bottom: 28px; }
+.login-marca h1 { font-size: 34px; line-height: 1.1; font-weight: 800; }
+.login-marca h1 span { color: var(--negro); background: var(--verde); padding: 0 10px; border-radius: 8px; }
+.login-marca p { margin: 8px auto 14px; max-width: 420px; color: var(--texto-suave); font-weight: 600; }
+.puntos { display: flex; justify-content: center; gap: 6px; }
+.puntos i { width: 14px; height: 14px; border-radius: 50%; }
+.puntos i:nth-child(1) { background: var(--verde); }
+.puntos i:nth-child(2) { background: var(--verde-claro); }
+.puntos i:nth-child(3) { background: var(--ambar); }
+.puntos i:nth-child(4) { background: var(--crema); }
+
+/* Selector de rol: cuatro opciones, se ve qué puede hacer cada una */
+.roles { border: 1px solid #cfc7b8; margin: 0 0 14px; padding: 14px 16px 6px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; position: relative; }
+.roles legend { padding: 0 6px; font-size: 15px; color: var(--texto-suave); }
+.roles input { position: absolute; opacity: 0; pointer-events: none; }
+.roles label { display: grid; place-items: center; min-height: 50px; border: 2px solid var(--crema); border-radius: 10px; padding: 14px 12px; text-align: center; font-weight: 700; font-size: 15px; cursor: pointer; transition: border-color .12s, background .12s; }
+.roles label strong { display: block; font-size: 14px; }
+.roles label span { display: block; font-size: 12px; color: var(--texto-suave); margin-top: 2px; }
+.roles label:hover { border-color: var(--verde-claro); }
+.roles input:checked + label { border-color: var(--verde); background: var(--verde); }
+.roles input:checked + label span { color: var(--negro); }
+.roles input:focus-visible + label { outline: 3px solid var(--negro); outline-offset: 2px; }
+.roles .requerido { grid-column: 1 / -1; margin: 0; }
+
+/* Campos en caja con etiqueta arriba y "Requerido" abajo */
+.caja-campo { position: relative; border: 1px solid #cfc7b8; padding: 14px 16px 6px; margin-bottom: 14px; }
+.caja-campo:focus-within { border-color: var(--verde); box-shadow: 0 0 0 2px var(--verde); }
+.caja-campo label { display: block; font-size: 15px; color: var(--texto-suave); }
+.caja-campo input { width: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 18px; padding: 8px 0 4px; color: var(--texto); }
+.caja-campo button { position: absolute; right: 12px; top: 12px; border: 0; background: none; cursor: pointer; color: var(--texto-suave); padding: 4px; }
+.caja-campo button svg { width: 20px; height: 20px; }
+.requerido { visibility: hidden; text-align: right; color: var(--error); font-size: 13px; margin: 4px 0 0; min-height: 18px; }
+.requerido.visible { visibility: visible; }
+
+.boton-ingresar { width: 100%; border: 0; border-radius: 0; background: var(--verde); color: var(--negro); font: inherit; font-weight: 800; font-size: 16px; letter-spacing: .04em; padding: 22px; cursor: pointer; }
+.boton-ingresar:hover { background: var(--verde-claro); }
+.boton-ingresar:disabled { opacity: .6; cursor: wait; }
+.login-pie { margin-top: 16px; text-align: center; color: var(--texto-suave); font-size: 12px; }

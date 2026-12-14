@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Historial de jornadas – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Historial de jornadas</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Ventas, gastos y ganancia de cada jornada. Toque una fila para ver sus tickets.</p>
+    <section class="caja"><div id="t-jornadas"></div></section>
+    <section class="caja" id="caja-tickets" hidden><h2 id="titulo-tickets">Tickets</h2><div id="t-tickets"></div></section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Historial de jornadas');
+
+    const j = await Api.get('recaudacion/jornadas');
+    const cont = document.getElementById('t-jornadas');
+    cont.innerHTML = UI.tabla([
+      { campo: 'Fecha', titulo: 'Fecha', tipo: 'fecha' },
+      { campo: 'Descripcion', titulo: 'Descripción' },
+      { campo: 'Estado', titulo: 'Estado', tipo: 'estado' },
+      { campo: 'Tickets', titulo: 'Tickets', tipo: 'num' },
+      { campo: 'Ventas', titulo: 'Ventas', tipo: 'lempiras' },
+      { campo: 'Gastos', titulo: 'Gastos', tipo: 'lempiras' },
+      { campo: 'Ganancia', titulo: 'Ganancia', tipo: 'lempiras' },
+      { titulo: '', render: f => `<button class="boton-secundario boton-mini" data-ver="${UI.esc(f.IdJornada)}" data-fecha="${UI.esc(UI.fecha(f.Fecha))}">Ver tickets</button>` }
+    ], j, 'Todavía no hay jornadas.');
+    cont.addEventListener('click', e => {
+      const id = e.target.dataset.ver; if (!id) return;
+      UI.accion(e.target, '#msg', async () => {
+        const t = await Api.get('recaudacion/tickets?idJornada=' + id);
+        document.getElementById('caja-tickets').hidden = false;
+        document.getElementById('titulo-tickets').textContent = 'Tickets del ' + e.target.dataset.fecha;
+        document.getElementById('t-tickets').innerHTML = UI.tabla([
+          { campo: 'Numero', titulo: '#', tipo: 'num' },
+          { campo: 'FechaHora', titulo: 'Hora', tipo: 'fechahora' },
+          { campo: 'Detalle', titulo: 'Detalle' },
+          { campo: 'Total', titulo: 'Total', tipo: 'lempiras' },
+          { campo: 'Estado', titulo: 'Estado', tipo: 'estado' }
+        ], t, 'Esa jornada no tiene tickets.');
+        document.getElementById('caja-tickets').scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

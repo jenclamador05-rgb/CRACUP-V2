@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registrar ticket – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Registrar ticket</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Toque los productos que pidió el cliente y guarde el ticket. Cada venta es un ticket.</p>
+    <section class="caja" id="sin-jornada" hidden>
+      <h2>No hay una jornada abierta</h2>
+      <p>Para registrar tickets primero hay que abrir la jornada de venta.</p>
+      <a class="boton-primario" href="/recaudacion/jornada.html" style="text-decoration:none;display:inline-block">Ir a Jornada de venta</a>
+    </section>
+    <div class="dos-col" id="con-jornada" hidden>
+      <section class="caja">
+        <h2>Productos</h2>
+        <div class="productos" id="productos"></div>
+        <h2 style="margin-top:20px">Ticket en curso</h2>
+        <div id="carrito"></div>
+        <div class="formulario" style="margin-top:12px">
+          <div class="campo-f"><label for="cliente">Cliente (opcional)</label><input id="cliente" maxlength="80" placeholder="Nombre"></div>
+        </div>
+        <div class="acciones">
+          <button class="boton-primario" id="btn-guardar">Guardar ticket</button>
+          <button class="boton-secundario" id="btn-limpiar">Limpiar</button>
+        </div>
+      </section>
+      <section class="caja">
+        <h2>Tickets de la jornada</h2>
+        <div id="t-tickets"></div>
+      </section>
+    </div>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Registrar ticket');
+
+    const L = UI.lempiras;
+    let productos = [], carrito = new Map();   // idProducto -> cantidad
+
+    function pintarCarrito() {
+      const filas = [...carrito].map(([id, cant]) => { const p = productos.find(x => x.IdProducto == id); return { id, nombre: p.Nombre, precio: p.Precio, cant, sub: p.Precio * cant }; });
+      const total = filas.reduce((a, f) => a + f.sub, 0);
+      document.getElementById('carrito').innerHTML = filas.length === 0 ? '<p class="tabla-vacia">Todavía no ha elegido productos.</p>' :
+        `<div class="tabla-wrap"><table class="tabla"><thead><tr><th>Producto</th><th class="num">Precio</th><th>Cantidad</th><th class="num">Subtotal</th></tr></thead><tbody>
+          ${filas.map(f => `<tr><td>${UI.esc(f.nombre)}</td><td class="num">${L(f.precio)}</td>
+            <td><span class="cantidad"><button data-menos="${UI.esc(f.id)}">−</button>${UI.esc(f.cant)}<button data-mas="${UI.esc(f.id)}">+</button></span></td>
+            <td class="num">${L(f.sub)}</td></tr>`).join('')}
+          <tr class="total"><td colspan="3">Total</td><td class="num">${L(total)}</td></tr></tbody></table></div>`;
+    }
+
+    async function cargarTickets() {
+      const t = await Api.get('recaudacion/tickets');
+      document.getElementById('t-tickets').innerHTML = UI.tabla([
+        { campo: 'Numero', titulo: '#', tipo: 'num' },
+        { campo: 'FechaHora', titulo: 'Hora', tipo: 'fechahora' },
+        { titulo: 'Detalle', render: f => UI.esc(f.Cliente ? `${f.Cliente}: ${f.Detalle}` : f.Detalle) },
+        { campo: 'Total', titulo: 'Total', tipo: 'lempiras' },
+        { campo: 'Estado', titulo: 'Estado', tipo: 'estado' },
+        { titulo: '', render: f => f.Estado === 'Valido' ? `<button class="boton-peligro boton-mini" data-anular="${UI.esc(f.IdTicket)}">Anular</button>` : UI.esc(f.MotivoAnulacion || '') }
+      ], t, 'Todavía no hay tickets en esta jornada.');
+    }
+
+    async function iniciar() {
+      const j = await Api.get('recaudacion/jornada-actual');
+      document.getElementById('sin-jornada').hidden = !!j;
+      document.getElementById('con-jornada').hidden = !j;
+      if (!j) return;
+      productos = await Api.get('recaudacion/productos');
+      document.getElementById('productos').innerHTML = productos.map(p =>
+        `<button class="producto" data-prod="${UI.esc(p.IdProducto)}"><strong>${UI.esc(p.Nombre)}</strong><span>${L(p.Precio)}</span></button>`).join('');
+      pintarCarrito(); await cargarTickets();
+    }
+
+    document.getElementById('productos').addEventListener('click', e => {
+      const b = e.target.closest('[data-prod]'); if (!b) return;
+      carrito.set(b.dataset.prod, (carrito.get(b.dataset.prod) || 0) + 1); pintarCarrito();
+    });
+    document.getElementById('carrito').addEventListener('click', e => {
+      const mas = e.target.dataset.mas, menos = e.target.dataset.menos;
+      if (mas) carrito.set(mas, carrito.get(mas) + 1);
+      if (menos) { const n = carrito.get(menos) - 1; n <= 0 ? carrito.delete(menos) : carrito.set(menos, n); }
+      if (mas || menos) pintarCarrito();
+    });
+    document.getElementById('btn-limpiar').addEventListener('click', () => { carrito.clear(); document.getElementById('cliente').value = ''; pintarCarrito(); UI.aviso('#msg', ''); });
+
+    document.getElementById('btn-guardar').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      const lineas = [...carrito].map(([id, cantidad]) => ({ idProducto: Number(id), cantidad }));
+      const r = await Api.post('recaudacion/tickets', { cliente: document.getElementById('cliente').value, lineas });
+      carrito.clear(); document.getElementById('cliente').value = ''; pintarCarrito(); await cargarTickets();
+      UI.aviso('#msg', `Ticket #${r.numero} guardado por ${L(r.total)}.`, true);
+    }));
+
+    document.getElementById('t-tickets').addEventListener('click', e => {
+      const id = e.target.dataset.anular; if (!id) return;
+      const motivo = prompt('Motivo de la anulación:'); if (!motivo) return;
+      UI.accion(e.target, '#msg', async () => { await Api.post(`recaudacion/tickets/${id}/anular`, { motivo }); await cargarTickets(); UI.aviso('#msg', 'Ticket anulado.', true); });
+    });
+
+    await iniciar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>
