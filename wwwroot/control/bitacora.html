@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bitácora – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Bitácora</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Registro de quién hizo qué y cuándo. No se puede borrar ni editar.</p>
+    <section class="caja">
+      <div class="herramientas">
+        <div class="campo-f"><label for="desde">Desde</label><input id="desde" type="date"></div>
+        <div class="campo-f"><label for="hasta">Hasta</label><input id="hasta" type="date"></div>
+        <div class="campo-f"><label for="usuario">Usuario</label><input id="usuario" placeholder="Nombre de usuario"></div>
+        <div class="campo-f"><label for="modulo">Módulo</label><select id="modulo"><option value="">Todos</option><option>Sistema</option><option>Recaudación</option><option>Crédito</option><option>Control</option></select></div>
+        <button class="boton-secundario" id="btn">Filtrar</button>
+      </div>
+      <div id="tabla"></div>
+    </section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Bitácora');
+
+    const v = id => document.getElementById(id);
+    async function cargar() {
+      const q = new URLSearchParams();
+      ['desde', 'hasta', 'usuario', 'modulo'].forEach(k => { if (v(k).value.trim()) q.set(k, v(k).value.trim()); });
+      v('tabla').innerHTML = UI.tabla([
+        { campo: 'FechaHora', titulo: 'Fecha', tipo: 'fechahora' }, { campo: 'Usuario', titulo: 'Usuario' },
+        { campo: 'Modulo', titulo: 'Módulo' }, { campo: 'Accion', titulo: 'Acción' }, { campo: 'Detalle', titulo: 'Detalle' }
+      ], await Api.get('control/bitacora' + (q.toString() ? '?' + q : '')), 'No hay registros con esos filtros.');
+    }
+    v('btn').addEventListener('click', e => UI.accion(e.target, '#msg', cargar));
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

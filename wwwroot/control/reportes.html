@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reportes – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Reportes</h1>
+    <div id="msg" role="alert"></div>
+
+    <div class="pestanas">
+      <button class="activa" data-r="ventas">Ventas por jornada</button>
+      <button data-r="cartera">Cartera y morosidad</button>
+      <button data-r="aportaciones">Aportaciones y ahorros</button>
+    </div>
+    <section class="caja">
+      <div class="herramientas">
+        <span id="filtros-ventas" style="display:contents">
+          <div class="campo-f"><label for="desde">Desde</label><input id="desde" type="date"></div>
+          <div class="campo-f"><label for="hasta">Hasta</label><input id="hasta" type="date"></div>
+          <button class="boton-secundario" id="btn-filtrar">Ver</button>
+        </span>
+        <button class="boton-secundario" id="btn-imprimir">Imprimir</button>
+        <button class="boton-secundario" id="btn-excel">Descargar para Excel</button>
+      </div>
+      <h2 id="titulo"></h2>
+      <div class="resumen" id="totales"></div>
+      <div id="tabla"></div>
+    </section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Reportes');
+
+    const L = UI.lempiras, v = id => document.getElementById(id);
+    let actual = 'ventas', cols = [], filas = [];
+    const si = (...x) => x;
+
+    async function cargar() {
+      v('filtros-ventas').hidden = actual !== 'ventas'; v('filtros-ventas').style.display = actual === 'ventas' ? 'contents' : 'none';
+      document.querySelectorAll('.pestanas button').forEach(b => b.classList.toggle('activa', b.dataset.r === actual));
+      if (actual === 'ventas') {
+        const q = new URLSearchParams(); if (v('desde').value) q.set('desde', v('desde').value); if (v('hasta').value) q.set('hasta', v('hasta').value);
+        const r = await Api.get('control/reportes/ventas' + (q.toString() ? '?' + q : ''));
+        v('titulo').textContent = 'Ventas, gastos y ganancia por jornada';
+        cols = [{ campo: 'Fecha', titulo: 'Fecha', tipo: 'fecha' }, { campo: 'Descripcion', titulo: 'Descripción' }, { campo: 'Estado', titulo: 'Estado' },
+          { campo: 'Tickets', titulo: 'Tickets', tipo: 'num' }, { campo: 'Ventas', titulo: 'Ventas', tipo: 'lempiras' },
+          { campo: 'Gastos', titulo: 'Gastos', tipo: 'lempiras' }, { campo: 'Ganancia', titulo: 'Ganancia', tipo: 'lempiras' }];
+        filas = r.filas;
+        v('totales').innerHTML = `<div><small>Tickets</small><strong>${UI.esc(r.totales.tickets)}</strong></div><div><small>Ventas</small><strong>${L(r.totales.ventas)}</strong></div><div><small>Gastos</small><strong>${L(r.totales.gastos)}</strong></div><div><small>Ganancia</small><strong>${L(r.totales.ganancia)}</strong></div>`;
+      } else if (actual === 'cartera') {
+        const r = await Api.get('control/reportes/cartera');
+        v('titulo').textContent = 'Cartera de préstamos activos y morosidad';
+        cols = [{ campo: 'Cliente', titulo: 'Cliente' }, { campo: 'Monto', titulo: 'Prestado', tipo: 'lempiras' }, { campo: 'SaldoCapital', titulo: 'Capital que queda', tipo: 'lempiras' },
+          { campo: 'InteresPendiente', titulo: 'Interés pendiente', tipo: 'lempiras' }, { campo: 'MoraPendiente', titulo: 'Mora', tipo: 'lempiras' }, { campo: 'Vencido', titulo: 'Vencido', tipo: 'lempiras' }];
+        filas = r.filas;
+        v('totales').innerHTML = `<div><small>Prestado</small><strong>${L(r.totales.prestado)}</strong></div><div><small>Capital por cobrar</small><strong>${L(r.totales.capital)}</strong></div><div><small>Interés pendiente</small><strong>${L(r.totales.interes)}</strong></div><div><small>Mora</small><strong>${L(r.totales.mora)}</strong></div><div><small>Vencido</small><strong>${L(r.totales.vencido)}</strong></div>`;
+      } else {
+        const r = await Api.get('control/reportes/aportaciones');
+        v('titulo').textContent = 'Aportaciones y ahorros por socio';
+        cols = [{ campo: 'Socio', titulo: 'Socio' }, { campo: 'Aportaciones', titulo: 'Aportaciones', tipo: 'lempiras' }, { campo: 'Ahorros', titulo: 'Ahorros', tipo: 'lempiras' }];
+        filas = r.filas;
+        v('totales').innerHTML = `<div><small>Total aportaciones</small><strong>${L(r.totales.aportaciones)}</strong></div><div><small>Total ahorros</small><strong>${L(r.totales.ahorros)}</strong></div>`;
+      }
+      v('tabla').innerHTML = UI.tabla(cols, filas, 'No hay datos para este reporte.');
+    }
+    document.querySelector('.pestanas').addEventListener('click', e => { if (e.target.dataset.r) { actual = e.target.dataset.r; UI.accion(null, '#msg', cargar); } });
+    v('btn-filtrar').addEventListener('click', e => UI.accion(e.target, '#msg', cargar));
+    v('btn-imprimir').addEventListener('click', () => window.print());
+    v('btn-excel').addEventListener('click', () => UI.csv(`reporte-${actual}.csv`, cols, filas));
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

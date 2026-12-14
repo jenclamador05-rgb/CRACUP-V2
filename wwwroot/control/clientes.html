@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Socios y clientes – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Socios y clientes</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Los socios aportan y ahorran; los particulares solo pueden pedir préstamos (4 % de interés).</p>
+    <section class="caja" id="caja-form" hidden>
+      <h2 id="titulo-form">Nueva persona</h2>
+      <form id="form" class="formulario" autocomplete="off">
+        <div class="campo-f"><label for="identidad">Identidad</label><input id="identidad" placeholder="0000-0000-00000" maxlength="15"></div>
+        <div class="campo-f"><label for="nombres">Nombres</label><input id="nombres" maxlength="80"></div>
+        <div class="campo-f"><label for="apellidos">Apellidos</label><input id="apellidos" maxlength="80"></div>
+        <div class="campo-f"><label for="telefono">Teléfono</label><input id="telefono" maxlength="15"></div>
+        <div class="campo-f ancho"><label for="direccion">Dirección</label><input id="direccion" maxlength="200"></div>
+        <div class="campo-f casilla"><input type="checkbox" id="essocio"><label for="essocio">Es socio de CRACUP</label></div>
+      </form>
+      <div class="acciones"><button class="boton-primario" id="btn">Guardar</button><button class="boton-secundario" id="btn-nuevo">Limpiar</button></div>
+    </section>
+    <section class="caja">
+      <div class="herramientas"><div class="campo-f"><label for="buscar">Buscar</label><input id="buscar" placeholder="Nombre o identidad"></div></div>
+      <div id="tabla"></div>
+    </section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Socios y clientes');
+
+    const puede = ['Presidente', 'Vicepresidente', 'Secretaria'].includes(yo.rol);
+    document.getElementById('caja-form').hidden = !puede;
+    let lista = [], editando = null;
+    const v = id => document.getElementById(id);
+
+    function limpiar() { v('form').reset(); editando = null; v('titulo-form').textContent = 'Nueva persona'; }
+    async function cargar() {
+      lista = await Api.get('control/clientes' + (v('buscar').value.trim() ? '?buscar=' + encodeURIComponent(v('buscar').value.trim()) : ''));
+      v('tabla').innerHTML = UI.tabla([
+        { campo: 'Identidad', titulo: 'Identidad' },
+        { titulo: 'Nombre', render: c => UI.esc(`${c.Nombres} ${c.Apellidos}`) },
+        { campo: 'Telefono', titulo: 'Teléfono' },
+        { titulo: 'Tipo', render: c => c.EsSocio ? '<span class="chip ok">Socio</span>' : '<span class="chip alerta">Particular</span>' },
+        { titulo: 'Estado', render: c => c.Activo ? UI.estado('Activo') : UI.estado('Anulado').replace('Anulado', 'Inactivo') },
+        { titulo: '', render: c => puede ? `<button class="boton-secundario boton-mini" data-editar="${UI.esc(c.IdCliente)}">Editar</button>
+            <button class="boton-secundario boton-mini" data-estado="${UI.esc(c.IdCliente)}" data-activo="${c.Activo ? 0 : 1}">${c.Activo ? 'Desactivar' : 'Activar'}</button>` : '' }
+      ], lista, 'No hay personas registradas.');
+    }
+    v('buscar').addEventListener('input', cargar);
+    v('btn-nuevo').addEventListener('click', limpiar);
+    v('btn').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      await Api.post('control/clientes', { idCliente: editando, identidad: v('identidad').value, nombres: v('nombres').value, apellidos: v('apellidos').value,
+        telefono: v('telefono').value, direccion: v('direccion').value, esSocio: v('essocio').checked });
+      limpiar(); await cargar(); UI.aviso('#msg', 'Datos guardados.', true);
+    }));
+    v('tabla').addEventListener('click', e => {
+      if (e.target.dataset.editar) {
+        const c = lista.find(x => x.IdCliente == e.target.dataset.editar); editando = c.IdCliente;
+        v('identidad').value = c.Identidad; v('nombres').value = c.Nombres; v('apellidos').value = c.Apellidos;
+        v('telefono').value = c.Telefono || ''; v('direccion').value = c.Direccion || ''; v('essocio').checked = !!c.EsSocio;
+        v('titulo-form').textContent = 'Editar persona'; v('caja-form').scrollIntoView({ behavior: 'smooth' });
+      } else if (e.target.dataset.estado) {
+        UI.accion(e.target, '#msg', async () => { await Api.post(`control/clientes/${e.target.dataset.estado}/estado`, { activo: e.target.dataset.activo === '1' }); await cargar(); });
+      }
+    });
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

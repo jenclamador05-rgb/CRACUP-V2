@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de control – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Panel de control</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Cómo va la caja rural en este momento.</p>
+    <section class="kpis" id="kpis"></section>
+    <div class="dos-col">
+      <section class="caja"><h2>Ganancia de las últimas jornadas</h2><div id="g-ganancia"></div></section>
+      <section class="caja"><h2>Cartera de préstamos</h2><div id="g-cartera"></div></section>
+    </div>
+    <section class="caja"><h2>De dónde está compuesto el dinero de los socios</h2><div id="g-socios"></div></section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Panel de control');
+
+    const L = UI.lempiras;
+    const d = await Api.get('control/panel');
+    document.getElementById('kpis').innerHTML = `
+      <div class="kpi"><small>Saldo de la caja</small><strong>${L(d.saldoCaja)}</strong><span>Dinero disponible</span></div>
+      <div class="kpi"><small>Prestado (capital)</small><strong>${L(d.capitalPrestado)}</strong><span>${UI.esc(d.prestamosActivos)} préstamos activos</span></div>
+      <div class="kpi ${d.vencido > 0 ? 'aviso' : ''}"><small>Vencido</small><strong>${L(d.vencido)}</strong><span>${UI.esc(d.prestamosEnMora)} préstamos atrasados</span></div>
+      <div class="kpi ${d.solicitudesPendientes + d.porDesembolsar > 0 ? 'aviso' : ''}"><small>Trámites</small><strong>${UI.esc(d.solicitudesPendientes)} / ${UI.esc(d.porDesembolsar)}</strong><span>Por decidir / por entregar</span></div>
+      <div class="kpi"><small>Socios activos</small><strong>${UI.esc(d.socios)}</strong><span>Aportan cada mes</span></div>`;
+
+    // Ganancia por jornada
+    const g = d.gananciaPorJornada;
+    const max = Math.max(1, ...g.map(x => Math.abs(x.Ganancia)));
+    document.getElementById('g-ganancia').innerHTML = g.length === 0 ? '<p class="tabla-vacia">Todavía no hay jornadas cerradas.</p>' :
+      `<div class="barras">${g.map(x => `<div class="barra-g"><b>${Math.round(x.Ganancia)}</b><i class="${x.Ganancia < 0 ? 'neg' : ''}" style="height:${Math.max(2, Math.abs(x.Ganancia) / max * 140)}px"></i><span>${UI.fecha(x.Fecha).slice(0, 5)}</span></div>`).join('')}</div>`;
+
+    // Cartera: capital al día vs vencido
+    const total = Math.max(1, d.capitalPrestado), venc = Math.min(d.vencido, total);
+    document.getElementById('g-cartera').innerHTML = `
+      <div class="medidor"><i style="width:${(total - venc) / total * 100}%;background:var(--verde)"></i><i style="width:${venc / total * 100}%;background:var(--ambar)"></i></div>
+      <div class="leyenda"><span><i style="background:var(--verde)"></i>Al día: ${L(total - venc)}</span><span><i style="background:var(--ambar)"></i>Vencido: ${L(venc)}</span></div>`;
+
+    // Aportaciones y ahorros
+    const t = Math.max(1, d.aportaciones + d.ahorros + d.saldoCaja);
+    const fila = (nombre, valor, color) => `<p style="margin:10px 0 4px"><strong>${nombre}</strong> ${L(valor)}</p><div class="medidor"><i style="width:${valor / t * 100}%;background:${color}"></i></div>`;
+    document.getElementById('g-socios').innerHTML = fila('Aportaciones', d.aportaciones, 'var(--verde)') + fila('Ahorros', d.ahorros, 'var(--verde-claro)') + fila('Dinero en caja', d.saldoCaja, 'var(--ambar)');
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

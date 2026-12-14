@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Usuarios – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Usuarios</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Cada persona que usa el sistema tiene su usuario, su contraseña y su rol.</p>
+    <section class="caja">
+      <h2 id="titulo-form">Nuevo usuario</h2>
+      <form id="form" class="formulario" autocomplete="off">
+        <div class="campo-f"><label for="usuario">Usuario</label><input id="usuario" maxlength="30" placeholder="ej. tesorera"></div>
+        <div class="campo-f"><label for="nombre">Nombre completo</label><input id="nombre" maxlength="100"></div>
+        <div class="campo-f"><label for="rol">Rol</label><select id="rol"></select></div>
+        <div class="campo-f"><label for="clave" id="l-clave">Contraseña</label><input id="clave" type="password" autocomplete="new-password"><span class="ayuda">Mínimo 8 caracteres, con letras y números.</span></div>
+      </form>
+      <div class="acciones"><button class="boton-primario" id="btn">Guardar</button><button class="boton-secundario" id="btn-nuevo">Limpiar</button></div>
+    </section>
+    <section class="caja"><div id="tabla"></div></section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Usuarios');
+
+    const v = id => document.getElementById(id);
+    let lista = [], editando = null;
+    const roles = await Api.get('control/roles');
+    UI.opciones('#rol', roles, 'Nombre', r => r.Nombre === 'Comité' ? 'Comité de crédito' : r.Nombre);
+
+    function limpiar() { v('form').reset(); editando = null; v('usuario').disabled = false; v('titulo-form').textContent = 'Nuevo usuario'; v('l-clave').textContent = 'Contraseña'; }
+    async function cargar() {
+      lista = await Api.get('control/usuarios');
+      v('tabla').innerHTML = UI.tabla([
+        { campo: 'NombreUsuario', titulo: 'Usuario' }, { campo: 'NombreCompleto', titulo: 'Nombre' }, { campo: 'Rol', titulo: 'Rol' },
+        { titulo: 'Estado', render: u => (u.Activo ? UI.estado('Activo') : '<span class="chip malo">Inactivo</span>') + (u.Bloqueado ? ' <span class="chip alerta">Bloqueado</span>' : '') },
+        { titulo: '', render: u => `<button class="boton-secundario boton-mini" data-editar="${UI.esc(u.IdUsuario)}">Editar / nueva contraseña</button>
+            <button class="boton-secundario boton-mini" data-estado="${UI.esc(u.IdUsuario)}" data-activo="${u.Activo ? 0 : 1}">${u.Activo ? 'Desactivar' : 'Activar'}</button>` }
+      ], lista, 'No hay usuarios.');
+    }
+    v('btn-nuevo').addEventListener('click', limpiar);
+    v('btn').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      await Api.post('control/usuarios', { idUsuario: editando, nombreUsuario: v('usuario').value, nombreCompleto: v('nombre').value, rol: v('rol').value, clave: v('clave').value });
+      limpiar(); await cargar(); UI.aviso('#msg', 'Usuario guardado.', true);
+    }));
+    v('tabla').addEventListener('click', e => {
+      if (e.target.dataset.editar) {
+        const u = lista.find(x => x.IdUsuario == e.target.dataset.editar); editando = u.IdUsuario;
+        v('usuario').value = u.NombreUsuario; v('usuario').disabled = true; v('nombre').value = u.NombreCompleto; v('rol').value = u.Rol; v('clave').value = '';
+        v('titulo-form').textContent = 'Editar usuario'; v('l-clave').textContent = 'Nueva contraseña (déjela vacía para no cambiarla)';
+        v('form').scrollIntoView({ behavior: 'smooth' });
+      } else if (e.target.dataset.estado) {
+        UI.accion(e.target, '#msg', async () => { UI.aviso('#msg', ''); await Api.post(`control/usuarios/${e.target.dataset.estado}/estado`, { activo: e.target.dataset.activo === '1' }); await cargar(); });
+      }
+    });
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

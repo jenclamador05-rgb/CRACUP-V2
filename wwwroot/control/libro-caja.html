@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Libro de caja – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Libro de caja</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Todo el dinero que entra y sale. El saldo se calcula solo.</p>
+    <section class="kpis"><div class="kpi"><small>Saldo de la caja</small><strong id="saldo">—</strong><span>Entradas menos salidas</span></div></section>
+    <section class="caja">
+      <h2>Saldos iniciales y ajustes</h2>
+      <p class="ayuda">Úselo una sola vez para dejar el capital con que ya cuenta la caja (origen "Capital inicial") y, si hace falta, los saldos de aportaciones y ahorros anteriores o correcciones (origen "Ajuste").</p>
+      <form id="form" class="formulario" autocomplete="off">
+        <div class="campo-f"><label for="origen">Origen</label><select id="origen"><option value="CapitalInicial">Capital inicial</option><option value="Ajuste">Ajuste</option></select></div>
+        <div class="campo-f"><label for="tipo">Tipo</label><select id="tipo"><option>Entrada</option><option>Salida</option></select></div>
+        <div class="campo-f"><label for="concepto">Concepto</label><input id="concepto" maxlength="150" placeholder="Ej. Capital inicial de la caja"></div>
+        <div class="campo-f"><label for="monto">Monto (L.)</label><input id="monto" type="number" min="0.01" step="0.01"></div>
+      </form>
+      <div class="acciones"><button class="boton-primario" id="btn">Registrar movimiento</button></div>
+    </section>
+    <section class="caja">
+      <div class="herramientas">
+        <div class="campo-f"><label for="desde">Desde</label><input id="desde" type="date"></div>
+        <div class="campo-f"><label for="hasta">Hasta</label><input id="hasta" type="date"></div>
+        <div class="campo-f"><label for="f-origen">Origen</label><select id="f-origen"><option value="">Todos</option><option value="CapitalInicial">Capital inicial</option><option value="Jornada">Jornada de venta</option><option value="Aportacion">Aportación</option><option value="Ahorro">Ahorro</option><option value="Desembolso">Préstamo entregado</option><option value="Abono">Pago de préstamo</option><option value="Ajuste">Ajuste</option></select></div>
+        <button class="boton-secundario" id="btn-filtrar">Filtrar</button>
+      </div>
+      <div id="tabla"></div>
+    </section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Libro de caja');
+
+    const v = id => document.getElementById(id);
+    const puede = ['Presidente', 'Vicepresidente', 'Secretaria', 'Tesorera'].includes(yo.rol);
+    const nombres = { CapitalInicial: 'Capital inicial', Jornada: 'Jornada', Aportacion: 'Aportación', Ahorro: 'Ahorro', Desembolso: 'Préstamo entregado', Abono: 'Pago', Ajuste: 'Ajuste' };
+    async function cargar() {
+      const q = new URLSearchParams(); if (v('desde').value) q.set('desde', v('desde').value); if (v('hasta').value) q.set('hasta', v('hasta').value); if (v('f-origen').value) q.set('origen', v('f-origen').value);
+      const r = await Api.get('control/libro-caja' + (q.toString() ? '?' + q : ''));
+      v('saldo').textContent = UI.lempiras(r.saldo);
+      v('tabla').innerHTML = UI.tabla([
+        { campo: 'FechaHora', titulo: 'Fecha', tipo: 'fechahora' }, { campo: 'Concepto', titulo: 'Concepto' },
+        { titulo: 'Origen', render: m => UI.esc(nombres[m.Origen] || m.Origen) },
+        { campo: 'Entrada', titulo: 'Entrada', tipo: 'lempiras' }, { campo: 'Salida', titulo: 'Salida', tipo: 'lempiras' },
+        { campo: 'Saldo', titulo: 'Saldo', tipo: 'lempiras' }, { campo: 'Usuario', titulo: 'Usuario' }
+      ], r.movimientos, 'No hay movimientos.');
+    }
+    v('btn-filtrar').addEventListener('click', e => UI.accion(e.target, '#msg', cargar));
+    v('origen').addEventListener('change', () => { if (v('origen').value === 'CapitalInicial') v('tipo').value = 'Entrada'; });
+    v('btn').closest('section').hidden = !puede;
+    v('btn').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      await Api.post('control/libro-caja/movimiento', { tipo: v('tipo').value, origen: v('origen').value, concepto: v('concepto').value, monto: Number(v('monto').value) });
+      v('form').reset(); await cargar(); UI.aviso('#msg', 'Movimiento registrado.', true);
+    }));
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

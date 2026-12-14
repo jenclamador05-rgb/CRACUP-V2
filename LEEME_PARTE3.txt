@@ -1,0 +1,2 @@
+PARTE 3 - Módulo Control (socios, aportaciones, libro de caja, reportes, panel, usuarios, bitácora). Se sube al FINAL, después de las Partes 1 y 2.
+Copiar el contenido de esta carpeta dentro de la raíz del repositorio (donde está CajaRuralV2.csproj).

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aportaciones y ahorros – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Aportaciones y ahorros</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Aportación mensual de cada socio (L. 200) y sus ahorros. Cada registro entra al libro de caja.</p>
+    <section class="caja">
+      <form id="form" class="formulario" autocomplete="off">
+        <div class="campo-f"><label for="socio">Socio</label><select id="socio"></select></div>
+        <div class="campo-f"><label for="tipo">Tipo</label><select id="tipo"><option value="Aportacion">Aportación</option><option value="Ahorro">Ahorro</option></select></div>
+        <div class="campo-f"><label for="monto">Monto (L.)</label><input id="monto" type="number" min="0.01" step="0.01"></div>
+        <div class="campo-f"><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
+      </form>
+      <div class="acciones"><button class="boton-primario" id="btn">Registrar</button></div>
+    </section>
+    <div class="dos-col">
+      <section class="caja"><h2>Saldo de cada socio</h2><div id="t-saldos"></div></section>
+      <section class="caja"><h2>Últimos registros</h2><div id="t-aportes"></div></section>
+    </div>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Aportaciones y ahorros');
+
+    const v = id => document.getElementById(id);
+    v('fecha').value = UI.hoy();
+    const socios = (await Api.get('control/clientes')).filter(c => c.EsSocio && c.Activo);
+    UI.opciones('#socio', socios, 'IdCliente', c => `${c.Nombres} ${c.Apellidos}`, 'Elija un socio…');
+    v('tipo').addEventListener('change', () => { if (v('tipo').value === 'Aportacion' && !v('monto').value) v('monto').value = 200; });
+
+    async function cargar() {
+      const s = await Api.get('control/saldos-socios');
+      v('t-saldos').innerHTML = UI.tabla([
+        { campo: 'Socio', titulo: 'Socio' }, { campo: 'Aportaciones', titulo: 'Aportaciones', tipo: 'lempiras' }, { campo: 'Ahorros', titulo: 'Ahorros', tipo: 'lempiras' }
+      ], s, 'Todavía no hay socios.');
+      v('t-aportes').innerHTML = UI.tabla([
+        { campo: 'Fecha', titulo: 'Fecha', tipo: 'fecha' }, { campo: 'Socio', titulo: 'Socio' }, { campo: 'Tipo', titulo: 'Tipo' }, { campo: 'Monto', titulo: 'Monto', tipo: 'lempiras' }
+      ], await Api.get('control/aportes'), 'Todavía no hay registros.');
+    }
+    v('btn').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      if (!v('socio').value) throw new Error('Elija un socio.');
+      await Api.post('control/aportes', { idCliente: Number(v('socio').value), tipo: v('tipo').value, monto: Number(v('monto').value), fecha: v('fecha').value });
+      v('monto').value = ''; await cargar(); UI.aviso('#msg', 'Registrado y anotado en el libro de caja.', true);
+    }));
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>
