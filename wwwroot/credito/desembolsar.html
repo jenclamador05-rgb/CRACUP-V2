@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desembolsar préstamo – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Desembolsar préstamo</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">La Tesorera entrega el dinero de los préstamos aprobados y queda anotado en el libro de caja.</p>
+    <section class="kpis"><div class="kpi"><small>Saldo de la caja</small><strong id="saldo">—</strong><span>Dinero disponible</span></div></section>
+    <p id="solo-ver" class="aviso-ok" hidden>Usted puede ver los préstamos por entregar, pero solo la Tesorera los desembolsa.</p>
+    <section class="caja"><h2>Aprobados, por entregar</h2><div id="lista"></div></section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Desembolsar préstamo');
+
+    const L = UI.lempiras;
+    const puede = yo.rol === 'Tesorera';
+    document.getElementById('solo-ver').hidden = puede;
+    async function cargar() {
+      const caja = await Api.get('control/libro-caja').catch(() => null);
+      const saldo = caja ? caja.saldo : null;
+      document.getElementById('saldo').textContent = saldo == null ? 'No disponible' : L(saldo);
+      const lista = (await Api.get('credito/solicitudes?estado=Aprobado'));
+      document.getElementById('lista').innerHTML = UI.tabla([
+        { campo: 'IdPrestamo', titulo: '#', tipo: 'num' }, { campo: 'Cliente', titulo: 'Cliente' },
+        { campo: 'Monto', titulo: 'Monto', tipo: 'lempiras' }, { campo: 'PlazoMeses', titulo: 'Meses', tipo: 'num' },
+        { campo: 'TasaMensual', titulo: 'Tasa %', tipo: 'num' }, { campo: 'FechaComite', titulo: 'Aprobado', tipo: 'fecha' },
+        { titulo: '', render: s => !puede ? '' : (saldo != null && s.Monto > saldo
+            ? '<span class="chip malo">Sin fondos</span>'
+            : `<button class="boton-primario boton-mini" data-id="${UI.esc(s.IdPrestamo)}" data-monto="${UI.esc(s.Monto)}">Entregar dinero</button>`) }
+      ], lista, 'No hay préstamos aprobados por entregar.');
+    }
+    document.getElementById('lista').addEventListener('click', e => {
+      const id = e.target.dataset.id; if (!id) return;
+      UI.accion(e.target, '#msg', async () => {
+        UI.aviso('#msg', '');
+        if (!confirm(`¿Entregar ${L(e.target.dataset.monto)} al cliente? Saldrá del libro de caja.`)) return;
+        await Api.post(`credito/prestamos/${id}/desembolsar`, {});
+        await cargar(); UI.aviso('#msg', 'Préstamo entregado y anotado en el libro de caja.', true);
+      });
+    });
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registrar pago – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Registrar pago</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">El pago se reparte solo: primero la mora, luego el interés y lo que sobra abona a capital (así el mes siguiente se paga menos interés).</p>
+    <section class="caja">
+      <div class="formulario">
+        <div class="campo-f ancho"><label for="prestamo">Préstamo</label><select id="prestamo"></select></div>
+      </div>
+      <div id="detalle" hidden>
+        <div class="resumen" style="margin-top:14px" id="pendiente"></div>
+        <div class="formulario">
+          <div class="campo-f"><label for="monto">Monto que paga (L.)</label><input id="monto" type="number" min="0.01" step="0.01"></div>
+          <div class="campo-f"><label for="comprobante">Comprobante (opcional)</label><input id="comprobante" maxlength="30"></div>
+        </div>
+        <p class="ayuda" id="reparto"></p>
+        <div class="acciones"><button class="boton-primario" id="btn">Registrar pago</button>
+          <button class="boton-secundario" id="btn-todo">Pagar todo lo pendiente</button></div>
+      </div>
+    </section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Registrar pago');
+
+    const L = UI.lempiras;
+    let activos = [];
+    async function cargar() {
+      const previo = document.getElementById('prestamo').value;
+      activos = await Api.get('credito/activos');
+      UI.opciones('#prestamo', activos, 'IdPrestamo', a => `#${a.IdPrestamo} – ${a.Cliente} (capital ${L(a.SaldoCapital)})`, activos.length ? 'Elija un préstamo…' : 'No hay préstamos activos');
+      document.getElementById('detalle').hidden = true;
+      if (previo && activos.some(a => a.IdPrestamo == previo)) { document.getElementById('prestamo').value = previo; pintar(); }
+    }
+    const actual = () => activos.find(a => a.IdPrestamo == document.getElementById('prestamo').value);
+
+    function pintar() {
+      const a = actual(); document.getElementById('detalle').hidden = !a; if (!a) return;
+      document.getElementById('pendiente').innerHTML = `
+        <div><small>Capital</small><strong>${L(a.SaldoCapital)}</strong></div>
+        <div><small>Interés pendiente</small><strong>${L(a.InteresPendiente)}</strong></div>
+        <div><small>Mora pendiente</small><strong>${L(a.MoraPendiente)}</strong></div>
+        <div><small>Total que debe</small><strong>${L(a.TotalPendiente)}</strong></div>
+        <div><small>Vencido</small><strong>${L(a.Vencido)}</strong></div>`;
+      repartir();
+    }
+    function repartir() {
+      const a = actual(), m = Number(document.getElementById('monto').value);
+      if (!a || !(m > 0)) { document.getElementById('reparto').textContent = ''; return; }
+      const mora = Math.min(m, a.MoraPendiente), r1 = m - mora, int = Math.min(r1, a.InteresPendiente), cap = r1 - int;
+      document.getElementById('reparto').textContent = `Se repartirá así: mora ${L(mora)}, interés ${L(int)}, capital ${L(cap)}.`;
+    }
+    document.getElementById('prestamo').addEventListener('change', pintar);
+    document.getElementById('monto').addEventListener('input', repartir);
+    document.getElementById('btn-todo').addEventListener('click', () => { const a = actual(); if (a) { document.getElementById('monto').value = a.TotalPendiente.toFixed(2); repartir(); } });
+
+    document.getElementById('btn').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      const a = actual(); if (!a) throw new Error('Elija un préstamo.');
+      const r = await Api.post('credito/abonos', { idPrestamo: a.IdPrestamo, monto: Number(document.getElementById('monto').value), comprobante: document.getElementById('comprobante').value });
+      document.getElementById('monto').value = ''; document.getElementById('comprobante').value = '';
+      await cargar();
+      UI.aviso('#msg', `Pago registrado: mora ${L(r.mora)}, interés ${L(r.interes)}, capital ${L(r.capital)}.` + (r.pagado ? ' ¡El préstamo quedó pagado completo!' : ` Capital que queda: ${L(r.capitalQueda)}.`), true);
+    }));
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

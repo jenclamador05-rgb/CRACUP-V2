@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estado de cuenta – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Estado de cuenta</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">Lo que debe, lo que ha pagado y lo que está vencido de cada préstamo.</p>
+    <section class="caja">
+      <div class="herramientas">
+        <div class="campo-f"><label for="cliente">Cliente</label><select id="cliente"></select></div>
+        <div class="campo-f"><label for="prestamo">Préstamo</label><select id="prestamo"></select></div>
+        <button class="boton-secundario" id="btn-imprimir" hidden>Imprimir</button>
+      </div>
+    </section>
+    <div id="detalle" hidden>
+      <section class="caja"><h2 id="titulo"></h2><div class="resumen" id="resumen"></div></section>
+      <div class="dos-col">
+        <section class="caja"><h2>Lo que debe (cargos)</h2><div id="t-cargos"></div></section>
+        <section class="caja"><h2>Lo que ha pagado</h2><div id="t-abonos"></div></section>
+      </div>
+    </div>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Estado de cuenta');
+
+    const L = UI.lempiras;
+    const clientes = await Api.get('control/clientes');
+    UI.opciones('#cliente', clientes, 'IdCliente', c => `${c.Nombres} ${c.Apellidos}`, 'Elija un cliente…');
+    const p = new URLSearchParams(location.search).get('prestamo');
+
+    document.getElementById('cliente').addEventListener('change', async e => {
+      document.getElementById('detalle').hidden = true; document.getElementById('btn-imprimir').hidden = true;
+      if (!e.target.value) { UI.opciones('#prestamo', [], 'IdPrestamo', x => x); return; }
+      const ps = await Api.get(`credito/cliente/${e.target.value}/prestamos`);
+      UI.opciones('#prestamo', ps, 'IdPrestamo', x => `#${x.IdPrestamo} – ${L(x.Monto)} (${x.Estado})`, ps.length ? 'Elija un préstamo…' : 'Este cliente no tiene préstamos');
+    });
+    document.getElementById('prestamo').addEventListener('change', e => UI.accion(null, '#msg', async () => {
+      if (!e.target.value) { document.getElementById('detalle').hidden = true; return; }
+      const d = await Api.get('credito/prestamo/' + e.target.value);
+      const pr = d.prestamo;
+      document.getElementById('detalle').hidden = false; document.getElementById('btn-imprimir').hidden = false;
+      document.getElementById('titulo').innerHTML = `Préstamo #${UI.esc(pr.IdPrestamo)} – ${UI.esc(pr.Cliente)} ${UI.estado(pr.Estado)}`;
+      document.getElementById('resumen').innerHTML = `
+        <div><small>Monto prestado</small><strong>${L(pr.Monto)}</strong></div>
+        <div><small>Interés</small><strong>${UI.esc(pr.TasaMensual)} % mensual</strong></div>
+        <div><small>Plazo</small><strong>${UI.esc(pr.PlazoMeses)} meses</strong></div>
+        <div><small>Entregado</small><strong>${UI.fecha(pr.FechaDesembolso) || '—'}</strong></div>
+        <div><small>Capital que queda</small><strong>${L(d.pendiente.capital)}</strong></div>
+        <div><small>Interés pendiente</small><strong>${L(d.pendiente.interes)}</strong></div>
+        <div><small>Mora pendiente</small><strong>${L(d.pendiente.mora)}</strong></div>
+        <div><small>Total que debe</small><strong>${L(d.pendiente.total)}</strong></div>`;
+      document.getElementById('t-cargos').innerHTML = UI.tabla([
+        { campo: 'NumeroCuota', titulo: 'Mes', tipo: 'num' }, { campo: 'Tipo', titulo: 'Concepto' },
+        { campo: 'FechaVencimiento', titulo: 'Vence', tipo: 'fecha' }, { campo: 'Monto', titulo: 'Monto', tipo: 'lempiras' }
+      ], d.cargos, 'Todavía no hay cargos.');
+      document.getElementById('t-abonos').innerHTML = UI.tabla([
+        { campo: 'Fecha', titulo: 'Fecha', tipo: 'fecha' }, { campo: 'MontoMora', titulo: 'Mora', tipo: 'lempiras' },
+        { campo: 'MontoInteres', titulo: 'Interés', tipo: 'lempiras' }, { campo: 'MontoCapital', titulo: 'Capital', tipo: 'lempiras' },
+        { campo: 'Monto', titulo: 'Total', tipo: 'lempiras' }
+      ], d.abonos, 'Todavía no hay pagos.');
+    }));
+    document.getElementById('btn-imprimir').addEventListener('click', () => window.print());
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

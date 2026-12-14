@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solicitar préstamo – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Solicitar préstamo</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">La Secretaria ayuda al cliente a llenar la solicitud. Después la decide el Comité de crédito.</p>
+    <section class="caja" id="caja-form">
+      <form id="form" class="formulario" autocomplete="off">
+        <div class="campo-f ancho"><label for="cliente">Cliente</label><select id="cliente"></select>
+          <span class="ayuda" id="ayuda-tasa"></span><span class="ayuda">Si no aparece, primero regístrelo en <a href="/control/clientes.html">Socios y clientes</a>.</span></div>
+        <div class="campo-f"><label for="monto">Monto (L.)</label><input id="monto" type="number" min="1" step="0.01"></div>
+        <div class="campo-f"><label for="plazo">Plazo (meses)</label><input id="plazo" type="number" min="1" max="360" step="1"></div>
+        <div class="campo-f"><label for="garantia">Garantía</label><input id="garantia" maxlength="200" placeholder="Ej. Terreno, vehículo, ganado"></div>
+        <div class="campo-f"><label for="valor">Valor de la garantía (L.)</label><input id="valor" type="number" min="0" step="0.01"><span class="ayuda">Debe valer al menos lo que se presta.</span></div>
+        <div class="campo-f"><label for="f-nombre">Fiador (nombre)</label><input id="f-nombre" maxlength="120"></div>
+        <div class="campo-f"><label for="f-id">Identidad del fiador</label><input id="f-id" placeholder="0000-0000-00000" maxlength="15"></div>
+        <div class="campo-f"><label for="f-tel">Teléfono del fiador</label><input id="f-tel" maxlength="15"></div>
+        <div class="campo-f ancho"><label for="obs">Observación (opcional)</label><textarea id="obs" rows="2" maxlength="200"></textarea></div>
+      </form>
+      <p class="ayuda" id="estimado"></p>
+      <div class="acciones"><button class="boton-primario" id="btn">Registrar solicitud</button></div>
+    </section>
+    <section class="caja"><h2>Solicitudes recientes</h2><div id="t-solicitudes"></div></section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Solicitar préstamo');
+
+    const L = UI.lempiras;
+    const puede = ['Presidente', 'Vicepresidente', 'Secretaria'].includes(yo.rol);
+    document.getElementById('caja-form').hidden = !puede;
+    const tasas = await Api.get('credito/tasas');
+    const clientes = (await Api.get('control/clientes')).filter(c => c.Activo);
+    UI.opciones('#cliente', clientes, 'IdCliente', c => `${c.Nombres} ${c.Apellidos} – ${c.EsSocio ? 'socio' : 'particular'}`, 'Elija un cliente…');
+
+    const tasaDe = () => { const c = clientes.find(x => x.IdCliente == document.getElementById('cliente').value); return c ? (c.EsSocio ? tasas.socio : tasas.particular) : null; };
+    function actualizar() {
+      const t = tasaDe(), m = Number(document.getElementById('monto').value);
+      document.getElementById('ayuda-tasa').textContent = t == null ? '' : `Interés: ${t} % mensual sobre el saldo (${t === tasas.socio ? 'socio' : 'particular'}).`;
+      document.getElementById('estimado').textContent = t != null && m > 0 ? `Interés aproximado del primer mes: ${L(m * t / 100)}.` : '';
+    }
+    ['cliente', 'monto'].forEach(id => document.getElementById(id).addEventListener('input', actualizar));
+
+    async function lista() {
+      document.getElementById('t-solicitudes').innerHTML = UI.tabla([
+        { campo: 'IdPrestamo', titulo: '#', tipo: 'num' },
+        { campo: 'Cliente', titulo: 'Cliente' },
+        { campo: 'Monto', titulo: 'Monto', tipo: 'lempiras' },
+        { campo: 'PlazoMeses', titulo: 'Meses', tipo: 'num' },
+        { campo: 'TasaMensual', titulo: 'Tasa %', tipo: 'num' },
+        { campo: 'FechaSolicitud', titulo: 'Fecha', tipo: 'fecha' },
+        { campo: 'Estado', titulo: 'Estado', tipo: 'estado' }
+      ], (await Api.get('credito/solicitudes')).slice(0, 15), 'Todavía no hay solicitudes.');
+    }
+
+    document.getElementById('btn').addEventListener('click', e => UI.accion(e.target, '#msg', async () => {
+      UI.aviso('#msg', '');
+      const v = id => document.getElementById(id).value;
+      if (!v('cliente')) throw new Error('Seleccione un cliente.');
+      const r = await Api.post('credito/solicitudes', {
+        idCliente: Number(v('cliente')), monto: Number(v('monto')), plazoMeses: Number(v('plazo')), garantia: v('garantia'),
+        valorGarantia: Number(v('valor')), fiadorNombre: v('f-nombre'), fiadorIdentidad: v('f-id'), fiadorTelefono: v('f-tel'), observacion: v('obs')
+      });
+      document.getElementById('form').reset(); actualizar(); await lista();
+      UI.aviso('#msg', `Solicitud #${r.idPrestamo} registrada. Queda pendiente de la decisión del Comité.`, true);
+    }));
+    await lista();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>

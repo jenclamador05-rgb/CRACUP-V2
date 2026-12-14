@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aprobar préstamo – CRACUP</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="barra"></div>
+  <main class="contenido">
+    <a class="volver" href="/inicio.html">&larr; Inicio</a>
+    <h1 class="titulo-pagina">Aprobar préstamo</h1>
+    <div id="msg" role="alert"></div>
+
+    <p class="subtitulo">El Comité de crédito decide cada solicitud, con el visto bueno de todos los socios.</p>
+    <p id="solo-ver" class="aviso-ok" hidden>Usted puede ver las solicitudes, pero solo el Comité de crédito las decide.</p>
+    <section class="caja"><h2>Pendientes de decisión</h2><div id="pendientes"></div></section>
+    <section class="caja"><h2>Ya decididas</h2><div id="decididas"></div></section>
+
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+(async () => {
+  try {
+    const yo = await Layout.iniciar('Aprobar préstamo');
+
+    const L = UI.lempiras;
+    const puede = yo.rol === 'Comité';
+    document.getElementById('solo-ver').hidden = puede;
+
+    async function cargar() {
+      const todas = await Api.get('credito/solicitudes');
+      const pend = todas.filter(s => s.Estado === 'Solicitado');
+      document.getElementById('pendientes').innerHTML = pend.length === 0 ? '<p class="tabla-vacia">No hay solicitudes pendientes.</p>' :
+        pend.map(s => `
+          <div class="caja" style="border:1px solid var(--borde);box-shadow:none">
+            <h2>#${UI.esc(s.IdPrestamo)} – ${UI.esc(s.Cliente)} ${s.EsSocio ? '<span class="chip ok">socio</span>' : '<span class="chip alerta">particular</span>'}</h2>
+            <div class="resumen">
+              <div><small>Monto</small><strong>${L(s.Monto)}</strong></div>
+              <div><small>Plazo</small><strong>${UI.esc(s.PlazoMeses)} meses</strong></div>
+              <div><small>Interés</small><strong>${UI.esc(s.TasaMensual)} % mensual</strong></div>
+              <div><small>Garantía</small><strong>${UI.esc(s.Garantia)} (${L(s.ValorGarantia)})</strong></div>
+              <div><small>Fiador</small><strong>${UI.esc(s.FiadorNombre)}</strong></div>
+              <div><small>Solicitada</small><strong>${UI.fecha(s.FechaSolicitud)}</strong></div>
+            </div>
+            ${s.Observacion ? `<p class="ayuda">${UI.esc(s.Observacion)}</p>` : ''}
+            ${puede ? `<div class="campo-f casilla"><input type="checkbox" id="vb-${UI.esc(s.IdPrestamo)}"><label for="vb-${UI.esc(s.IdPrestamo)}">Cuenta con el visto bueno de todos los socios</label></div>
+            <div class="acciones">
+              <button class="boton-primario" data-aprobar="${UI.esc(s.IdPrestamo)}">Aprobar</button>
+              <button class="boton-peligro" data-rechazar="${UI.esc(s.IdPrestamo)}">Rechazar</button>
+            </div>` : ''}
+          </div>`).join('');
+      document.getElementById('decididas').innerHTML = UI.tabla([
+        { campo: 'IdPrestamo', titulo: '#', tipo: 'num' }, { campo: 'Cliente', titulo: 'Cliente' },
+        { campo: 'Monto', titulo: 'Monto', tipo: 'lempiras' }, { campo: 'FechaComite', titulo: 'Decisión', tipo: 'fecha' },
+        { campo: 'Estado', titulo: 'Estado', tipo: 'estado' }, { campo: 'Observacion', titulo: 'Observación' }
+      ], todas.filter(s => s.Estado !== 'Solicitado').slice(0, 30), 'Todavía no hay solicitudes decididas.');
+    }
+
+    document.getElementById('pendientes').addEventListener('click', e => {
+      const ap = e.target.dataset.aprobar, re = e.target.dataset.rechazar, id = ap || re; if (!id) return;
+      UI.accion(e.target, '#msg', async () => {
+        UI.aviso('#msg', '');
+        let obs = null;
+        if (re) { obs = prompt('Motivo del rechazo:'); if (!obs) return; }
+        else if (!confirm('¿Aprobar este préstamo?')) return;
+        await Api.post(`credito/solicitudes/${id}/decidir`, { decision: ap ? 'Aprobar' : 'Rechazar', vistoBueno: !!(document.getElementById('vb-' + id) || {}).checked, observacion: obs });
+        await cargar(); UI.aviso('#msg', ap ? 'Préstamo aprobado. La Tesorera ya puede entregarlo.' : 'Solicitud rechazada.', true);
+      });
+    });
+    await cargar();
+
+  } catch (e) {
+    if (e.message !== 'Sin sesión' && e.message !== 'Debe iniciar sesión.') UI.aviso('#msg', e.message, false);
+  }
+})();
+  </script>
+</body>
+</html>
